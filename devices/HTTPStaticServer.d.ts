@@ -9,17 +9,14 @@ export default class StaticServer extends Device {
         runAtStart: import("vrack2-core/lib/validator/types/BooleanType").default;
     };
     inputs(): {
-        start: import("vrack2-core/lib/ports/StandartPort").default;
-        stop: import("vrack2-core/lib/ports/StandartPort").default;
+        start: import("vrack2-core").StandardPort;
+        stop: import("vrack2-core").StandardPort;
     };
-    shares: {
-        running: boolean;
-        port: number;
-        requests: number;
-    };
-    process(): void;
+    onRegister(): void;
+    onStart(): void;
     inputStart(): void;
     inputStop(): void;
+    onStop(): void;
     startServer(): void;
     stopServer(): void;
 }

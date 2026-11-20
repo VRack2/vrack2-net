@@ -2,11 +2,7 @@
 
 Устройства для организации простых сервисов TCP/UDP
 
-На данном этапе протестированно только:
- 
- - **ConverterBus** - Для работы с устройствами работающие на преобразователях типа Ethernet <-> (serial,RS485,CAN).
- - **HTTPStaticServer** - HTTP-сервер статических файлов.
-
+Все устройства покрыты бинарными тестами (см. раздел «Тесты»).
 
 ## Установка
 
@@ -20,20 +16,39 @@ git clone https://github.com/VRack2/vrack2-net.git
 Устанавливаем зависимости: 
 
 ```
+cd /opt/vrack2-service/devices/vrack2-net
 npm install
 ```
 
 ## Использование
 
  - [ConverterBus](./docs/ConverterBus.md) - Для работы через преобразователи типа Ethernet <-> (serial,RS485,CAN).
+ - [ConverterVirtual](./docs/ConverterVirtual.md) - TCP-сервер: одно входящее соединение как пара буферных портов сервиса (внешний Modbus-мастер, эмулятор шины, тестовый клиент).
  - [TCPObjectTransmitter](./docs/TCPObjectTransmitter.md) - Устройство для надёжной отправки объектов на удалённый `TCPObjectReceiver` через WebSocket-соединение.
  - [TCPObjectReceiver](./docs/TCPObjectReceiver.md) - Устройство  WebSocket-сервер для приёма объектов от внешних клиентов (например, `TCPObjectTransmitter`)
+ - [HTTPStaticServer](./docs/HTTPStaticServer.md) - HTTP-сервер статических файлов (веб-интерфейсы, дашборды, ресурсы без внешних серверов).
+
 ### Дополнительно 
 
  - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) - Упращенная работа с устройстами по протоколу Modbus.
- - [vrack2-other-rtu](https://github.com/VRack2/vrack2-other-rtu) - Набор разных ModbusRTU устройств
- - 
-## Связанные репозитории
+ - [vrack2-modbus-rtu](https://github.com/VRack2/vrack2-modbus-rtu) - Набор разных ModbusRTU устройств
+
+## Сборка и тесты
+
+Исходники — TypeScript в `src/`, собранные устройства — в `devices/` (не редактировать руками):
+
+```
+npm run build
+```
+
+Бинарные тесты (`tests/*.js`) запускаются раннером workspace из его корня; `npm test` в вендоре делает это сам:
+
+```
+npm test
+# или по одному:
+node run/run-test.js devices/vrack2-net/tests/bus-loop.js
+```
+
 
 - [VRack2](https://github.com/VRack2/vrack2) - фреймворк для автоматизации и управления сервисами
 - [VRack2-Service](https://github.com/VRack2/vrack2-service) — запуск сервисов на базе VRack2-Core.

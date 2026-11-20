@@ -1,4 +1,4 @@
-import { Device, BasicType, BasicPort, BasicMetric, BasicAction } from 'vrack2-core';
+import { Device, BasicType, BasicPort, MetricOne, BasicAction } from 'vrack2-core';
 import TCPProvider from './classes/TCPProvider';
 declare class ConverterClient extends Device {
     description(): string;
@@ -16,18 +16,16 @@ declare class ConverterClient extends Device {
      *
      *
      * */
-    shares: {
-        [key: string]: any;
-    };
+    onRegister(): void;
     metrics(): {
-        [key: string]: BasicMetric;
+        [key: string]: MetricOne;
     };
     /**
      * Класс провайдера
     */
     Provider: TCPProvider;
     pushTimestamp: number;
-    process(): void;
+    onStart(): void;
     /**
      * Установка debug в online режиме
      */

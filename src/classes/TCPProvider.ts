@@ -5,7 +5,6 @@ import { ErrorManager, Rule } from 'vrack2-core';
 const cs = 'TCPProvider'
 
 ErrorManager.register(cs,
-  'A7UA92OTTHY0',
   'V2NET_ALL_REQ_FAILED',
   'All request in autoRequest failed',
   {
@@ -14,35 +13,35 @@ ErrorManager.register(cs,
   }
 );
 
-ErrorManager.register(cs, 'YGR3NSASNZY1', 'V2NET_PROVIDER_BUSY',
+ErrorManager.register(cs, 'V2NET_PROVIDER_BUSY',
   'Provider is busy. At the moment he is executing another request',
 );
 
-ErrorManager.register(cs, '7NI05LC9PEW3', 'V2NET_PROVIDER_NOT_CONN',
+ErrorManager.register(cs, 'V2NET_PROVIDER_NOT_CONN',
   'Provider not connected',
 );
 
-ErrorManager.register(cs, 'PN93XV1YPP3F', 'V2NET_PROVIDER_REQ_TIMEOUT',
+ErrorManager.register(cs, 'V2NET_PROVIDER_REQ_TIMEOUT',
   'Request timeout',
 );
 
-ErrorManager.register(cs, 'XQJS3K3BXVLN', 'V2NET_PROVIDER_SOCKET_ERROR',
+ErrorManager.register(cs, 'V2NET_PROVIDER_SOCKET_ERROR',
   'An error occurred while trying to write data to the socket.',
 );
 
-ErrorManager.register(cs, 'LOR585AUX6JX', 'V2NET_PROVIDER_DESTROYED',
+ErrorManager.register(cs, 'V2NET_PROVIDER_DESTROYED',
   'Provider destroyed. Manually calling the provider destroy',
 );
 
-ErrorManager.register(cs, 'GLN6TURIQ8XJ', 'V2NET_PROVIDER_SOCKET_TIMEOUT',
+ErrorManager.register(cs, 'V2NET_PROVIDER_SOCKET_TIMEOUT',
   'Socket connection timeout',
 );
 
-ErrorManager.register(cs, '5HTHXLHWBSRJ', 'V2NET_PROVIDER_CANT_REQUEST',
+ErrorManager.register(cs, 'V2NET_PROVIDER_CANT_REQUEST',
   'The provider cannot fulfill the request - it is either closed or already busy with another request',
 );
 
-ErrorManager.register(cs, 'XKJL8EI6XR3S', 'V2NET_PROVIDER_REQUIRE_BUS',
+ErrorManager.register(cs, 'V2NET_PROVIDER_REQUIRE_BUS',
   'The provider requires a bus',
 );
 

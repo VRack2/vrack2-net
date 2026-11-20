@@ -12,11 +12,6 @@ class StaticServer extends vrack2_core_1.Device {
     constructor() {
         super(...arguments);
         this.server = null;
-        this.shares = {
-            running: false,
-            port: 0,
-            requests: 0
-        };
     }
     description() {
         return (0, node_fs_1.readFileSync)(path_1.default.join(path_1.default.dirname(__dirname), 'docs', 'HTTPStaticServer.md'), 'utf-8');
@@ -31,11 +26,18 @@ class StaticServer extends vrack2_core_1.Device {
     }
     inputs() {
         return {
-            'start': vrack2_core_1.Port.standart().description('Запустить сервер'),
-            'stop': vrack2_core_1.Port.standart().description('Остановить сервер')
+            'start': vrack2_core_1.Port.standard().description('Запустить сервер'),
+            'stop': vrack2_core_1.Port.standard().description('Остановить сервер')
         };
     }
-    process() {
+    onRegister() {
+        this.shares = {
+            running: false,
+            port: 0,
+            requests: 0
+        };
+    }
+    onStart() {
         this.render();
         if (this.options.runAtStart)
             this.inputStart();
@@ -61,14 +63,23 @@ class StaticServer extends vrack2_core_1.Device {
         this.shares.requests = 0;
         this.render();
     }
+    onStop() {
+        // Lifecycle: HTTP-сервер не должен переживать остановку устройства,
+        // иначе порт остаётся занятым и restart устройства всегда падает с EADDRINUSE
+        this.stopServer();
+        this.shares.running = false;
+        this.render();
+    }
     startServer() {
         this.server = http_1.default.createServer((req, res) => {
             this.shares.requests++;
             this.render();
             if (req.url === undefined)
                 req.url = '';
+            // Query-строка (?v=1, cache-buster) не часть пути файла — отрезаем
+            const url = req.url.split('?')[0];
             // Безопасная обработка пути
-            let filePath = path_1.default.join(this.options.directory, req.url);
+            let filePath = path_1.default.join(this.options.directory, url);
             // Если путь заканчивается на /, добавляем index файл
             if (filePath.endsWith('/')) {
                 filePath = path_1.default.join(filePath, this.options.index);

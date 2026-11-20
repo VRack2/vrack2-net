@@ -6,6 +6,9 @@
     - [Выполнение запроса](#выполнение-запроса)
       - [Краткое описание методов класса `TCPProvider`](#краткое-описание-методов-класса-tcpprovider)
     - [Срочная очередь](#срочная-очередь)
+  - [Параметры устройства](#параметры-устройства)
+  - [Экшены](#экшены)
+  - [Shares и метрики](#shares-и-метрики)
   - [Полезные ссылки](#полезные-ссылки)
 
 # ConverterBus — устройство TCP-провайдера
@@ -15,7 +18,7 @@
 Примеры устройств, работающих с **ConverterBus**, можно найти в следующих репозиториях:
 
 - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) — набор устройств для упрощённой работы с Modbus RTU-устройствами;  
-- [vrack2-other-rtu](https://github.com/VRack2/vrack2-other-rtu) — набор устройств для работы с различными специфическими Modbus RTU-устройствами.
+- [vrack2-modbus-rtu](https://github.com/VRack2/vrack2-modbus-rtu) — набор устройств для работы с различными специфическими Modbus RTU-устройствами.
 
 **Важно:** ConverterBus — это не просто «устройство-труба» к преобразователю. Это сложная система, отвечающая за управление соединениями, флагами, очередями и другими аспектами взаимодействия. Благодаря этому разработчики и пользователи получают максимально гибкие возможности для опроса реальных устройств.
 
@@ -32,7 +35,7 @@
 ```json
 {
   "id": "Provider",
-  "type": "vrack2-net.ConverterClient",
+  "type": "vrack2-net.ConverterBus",
   "options": {
     "devices": 3,
     "socket": {
@@ -140,21 +143,21 @@ for (const device of devices) {
     },
     {
       "id": "Dev::Control1",
-      "type": "vrack2-other-rtu.Waveshare8D",
+      "type": "vrack2-modbus-rtu.WAVESHARE8D",
       "options": {
         "address": 10
       }
     },
     {
       "id": "Dev::Control2",
-      "type": "vrack2-other-rtu.Waveshare8D",
+      "type": "vrack2-modbus-rtu.WAVESHARE8D",
       "options": {
         "address": 9
       }
     },
     {
       "id": "Dev::Control3",
-      "type": "vrack2-other-rtu.Waveshare8D",
+      "type": "vrack2-modbus-rtu.WAVESHARE8D",
       "options": {
         "address": 8
       }
@@ -168,7 +171,7 @@ for (const device of devices) {
 Как уже упоминалось, для работы с RTU-устройствами рекомендуется использовать готовые наборы:
 
 - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) — для упрощённой работы с Modbus RTU;  
-- [vrack2-other-rtu](https://github.com/VRack2/vrack2-other-rtu) — для специфичных устройств на базе Modbus RTU.
+- [vrack2-modbus-rtu](https://github.com/VRack2/vrack2-modbus-rtu) — для специфичных устройств на базе Modbus RTU.
 
 В сетях типа RS485 обмен данными происходит по следующему сценарию:
 
@@ -287,12 +290,41 @@ actionSetDO(data: { port: number, value: number }) {
 
 ---
 
+## Параметры устройства
+
+| Параметр | Тип | По умолчанию | Назначение |
+|---|---|---|---|
+| `devices` | число | `8` | Количество портов шины (`dev1` … `devN`) |
+| `socket` | объект `{ host, port }` | — | Параметры подключения к преобразователю (`port` обязателен) |
+| `timeout` | число | `15000` | Таймаут неактивности сокета, мс |
+| `debug` | булев | `false` | Отладочный режим по умолчанию (можно менять экшеном `debug`) |
+| `internalTimer` | число 1–10000 | `1` | Внутренний интервал между опросами портов, мс |
+| `registerMetrics` | булев | `true` | Регистрировать метрики `devN.latency` (можно отключить для экономии памяти) |
+| `countOfFails` | число | `3` | Сколько неудачных попыток подряд считается offline для устройства на порту |
+| `deviceOfflineAlert` | булев | `true` | Алерт при уходе устройства на порту в offline |
+| `disconnectAlert` | булев | `true` | Алерт при разрыве соединения с преобразователем |
+
+> В VRack2 Manager доступна встроенная документация по всем параметрам — она генерируется из описаний устройства и всегда актуальна.
+
+## Экшены
+
+| Экшен | Параметры | Действие |
+|---|---|---|
+| `debug` | `{ set: boolean }` | Включает/выключает debug в онлайн-режиме |
+| `set.port` | `{ port: string, set: boolean }` | Выключает/включает опрос порта `devX` (выключенный порт не опрашивается; состояние до перезапуска сервиса) |
+
+## Shares и метрики
+
+- `shares.deviceList` — по каждому подключённому порту: `{ id, online, fails, stats: { success, errors, ... }, ... }`; `online` гаснет после `countOfFails` неудач.
+- `shares.ports` — карта занятых портов; `shares.off` — карта выключенных экшеном `set.port`.
+- `shares.provider` — состояние `TCPProvider` (`connected`, `counter`, `activePort` и т.п.); `shares.activePort` / `shares.progress` — текущий обслуживаемый порт и признак «управление выдано».
+- Метрики (при `registerMetrics: true`): `devN.latency` — полный цикл «выдача провайдера → устройство вернуло управление» в мс.
+
+---
+
 ## Полезные ссылки
 
 - [Класс `TCPProvider`](https://github.com/VRack2/vrack2-net/blob/main/src/classes/TCPProvider.ts) — исходный код провайдера;  
 - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) — примеры реализаций устройств на базе `ConverterBus`;  
-- [vrack2-other-rtu](https://github.com/VRack2/vrack2-other-rtu) — набор устройств для специфичных Modbus RTU-устройств.
+- [vrack2-modbus-rtu](https://github.com/VRack2/vrack2-modbus-rtu) — набор устройств для специфичных Modbus RTU-устройств.
 
---- 
-
-Готов помочь с дополнительными пояснениями или примерами!

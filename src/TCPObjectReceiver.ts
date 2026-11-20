@@ -12,7 +12,7 @@ interface IncomingPackage {
 class TCPObjectReceiver extends Device {
 
   description(): string {
-    return readFileSync(path.join(path.dirname(__dirname), 'docs', 'TCPObjectTransmitter.md'), 'utf-8');
+    return readFileSync(path.join(path.dirname(__dirname), 'docs', 'TCPObjectReceiver.md'), 'utf-8');
   }
 
   checkOptions() {
@@ -28,24 +28,42 @@ class TCPObjectReceiver extends Device {
 
   outputs() {
     return {
-      object: Port.standart().description('Полученный объект')
+      object: Port.standard().description('Полученный объект')
     };
   }
 
-  shares = {
-    online: true,
-    received: 0  // intentional typo preserved (см. оригинальный `recived`)
-  };
+  onRegister() {
+    this.shares = {
+      online: true,
+      received: 0
+    }
+  }
 
   private _server: WebSocket.Server | null = null;
+  private _renderTimer: NodeJS.Timeout | null = null;
 
-  process(): void {
-    this._server = new WebSocket.Server({
+  onStart(): void {
+    const server = new WebSocket.Server({
       host: this.options.host,
       port: this.options.port
     });
+    this._server = server;
 
-    this._server.on('connection', (ws: WebSocket) => {
+    // online = фактическое состояние listen, а не константа: после restart
+    // (и после EADDRINUSE) flag обязан пересчитываться событиями сервера
+    server.on('listening', () => {
+      if (this._server !== server) return
+      this.shares.online = true;
+      this.render();
+    });
+
+    server.on('close', () => {
+      if (this._server !== server) return
+      this.shares.online = false;
+      this.render();
+    });
+
+    server.on('connection', (ws: WebSocket) => {
       ws.on('message', (data: WebSocket.RawData) => {
         let message: unknown;
         try {
@@ -59,11 +77,28 @@ class TCPObjectReceiver extends Device {
       });
     });
 
-    this._server.on('error', (error: Error) => {
+    server.on('error', (error: Error) => {
       this.terminate(error, 'process');
     });
 
-    setInterval(() => { this.render(); }, 5000);
+    this._renderTimer = setInterval(() => { this.render(); }, 5000);
+  }
+
+  onStop(): void {
+    // Закрытие по lifecycle: сервер и render-таймер не должны переживать остановку,
+    // иначе порт остаётся занятым и таймер крутится на мёртвом устройстве
+    if (this._renderTimer) {
+      clearInterval(this._renderTimer);
+      this._renderTimer = null;
+    }
+
+    if (this._server) {
+      this._server.close();
+      this._server = null;
+    }
+
+    this.shares.online = false;
+    this.render();
   }
 
   private receiveObjects(ws: WebSocket, rawMessage: unknown): void {

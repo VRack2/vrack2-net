@@ -2,13 +2,12 @@ import * as path from 'node:path';
 import * as net from 'net';
 import { readFileSync } from 'node:fs';
 
-import { Device, Port, Rule, ErrorManager, BasicType, BasicPort, BasicMetric, Metric, BasicAction, Action, CoreError } from 'vrack2-core';
+import { Device, Port, Rule, ErrorManager, BasicType, BasicPort, MetricOne, Metric, BasicAction, Action, CoreError } from 'vrack2-core';
 import TCPProvider from './classes/TCPProvider';
 
 // Если к порту шины подключено больше одного устройства
 ErrorManager.register(
   'ConverterBus',
-  'DFAMK2WNMGZD',
   'V2NET_CONN_MORE_ONE',
   'A port cannot contain more than one connection.',
 );
@@ -16,7 +15,6 @@ ErrorManager.register(
 // Если провайдер так и не смог выйти из режима реквеста
 ErrorManager.register(
   'ConverterBus',
-  '5V9HUQC3GVS1',
   'V2NET_PROVIDER_ON_BUSY',
   'The device gave up control but did not complete the request even after all timeouts. The connection was destroyed.',
 );
@@ -25,7 +23,6 @@ ErrorManager.register(
 // Если провайдер так и не смог выйти из режима реквеста
 ErrorManager.register(
   'ConverterBus',
-  'TNTFJI4M1EU1',
   'V2NET_PROVIDER_PORT_NOT_FOUND',
   'This port either does not exist or is not used by any devices.',
 );
@@ -46,7 +43,7 @@ class ConverterClient extends Device {
         host: '127.0.0.1',
         port: 4001
       }).fields({
-        port: Rule.number().require().example(4001).description('Порт для подключения - обязателен'),
+        port: Rule.number().required().example(4001).description('Порт для подключения - обязателен'),
         host: Rule.string().example('127.0.0.1').description('Хост для подключения')
       })
         .description('Параметры net.TcpSocketConnectOpts'),
@@ -70,18 +67,20 @@ class ConverterClient extends Device {
   actions(): { [key: string]: BasicAction; } {
     return {
       debug: Action.global().requirements({
-        set: Rule.boolean().default(false).require().description('Новое значение Debug')
+        set: Rule.boolean().default(false).required().description('Новое значение Debug')
       }).description('Установка значения debug в онлайн режиме'),
       'set.port': Action.global().requirements({
-        port: Rule.string().require().description('Идентифкатор порта'),
-        set: Rule.boolean().default(false).require().description('Включение/выключение порта (до перезапуска сервиса)')
+        port: Rule.string().required().description('Идентифкатор порта'),
+        set: Rule.boolean().default(false).required().description('Включение/выключение порта (до перезапуска сервиса)')
       }).description('Установка значения debug в онлайн режиме')
     }
   }
 
   outputs(): { [key: string]: BasicPort; } {
     return {
-      'dev%d': Port.return().dynamic(this.options.devices).description('Порт для передачи провайдера устройству')
+      // noCapture: подача провайдера — это служебная передача внутреннего объекта,
+      // а не поток данных; в журнале она ложила бы весь TCPProvider на каждый опрос шины
+      'dev%d': Port.return().dynamic(this.options.devices).noCapture().description('Порт для передачи провайдера устройству')
     }
   }
 
@@ -90,25 +89,27 @@ class ConverterClient extends Device {
    * 
    * 
    * */
-  shares: {[key: string]: any} = {
-    deviceList: {},
-    ports: {},
-    off: {},
-    index: 1,
-    activePort: '',
-    progress: false,
-    debug: false,
-  };
+  onRegister() {
+    this.shares = {
+      deviceList: {},
+      ports: {},
+      off: {},
+      index: 1,
+      activePort: '',
+      progress: false,
+      debug: false,
+    }
+  }
 
-  metrics(): { [key: string]: BasicMetric; } {
-    const ret: { [key: string]: BasicMetric; } = {}
+  metrics(): { [key: string]: MetricOne; } {
+    const ret: { [key: string]: MetricOne; } = {}
     // Если не регистрируем - 
     if (!this.options.registerMetrics) return ret
     // Добавляем метрики латенси для каждого порта
     for (let i = 1; i <= this.options.devices; i++){
       let port = this.portName(i)
-      ret[port + '.latency'] = Metric.inS().retentions('5s:10m, 1m:2h, 15m:1d, 1h:1w, 6h:1mon, 1d:1y').description('Задержка опроса порта')
-      ret[port + '.req.max'] = Metric.inS().retentions('5s:10m, 1m:2h, 15m:1d, 1h:1w, 6h:1mon, 1d:1y').description('Максимальная задержка на запрос')
+      ret[port + '.latency'] = Metric.one().descriptions('Задержка опроса порта')
+      ret[port + '.req.max'] = Metric.one().descriptions('Максимальная задержка на запрос')
     }
     return ret
   }
@@ -120,7 +121,7 @@ class ConverterClient extends Device {
   
   pushTimestamp = 0
 
-  process(): void {
+  onStart(): void {
     this.shares.debug = this.options.debug
 
     // Заполняем shares данные по фактически подключенным портам
@@ -181,7 +182,7 @@ class ConverterClient extends Device {
    * Обработчик метрик
   */
   metricHandler(metric: string, value: number): void {
-    if (metric === 'request') this.metric(this.shares.activePort + '.req.max', value, 'max')
+    if (metric === 'request') this.metric(this.shares.activePort + '.req.max', value)
   }
 
   /**

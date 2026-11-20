@@ -15,13 +15,23 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -33,11 +43,6 @@ const vrack2_core_1 = require("vrack2-core");
 class ObjectSender extends vrack2_core_1.Device {
     constructor() {
         super(...arguments);
-        this.shares = {
-            online: false,
-            sended: 0,
-            noSended: 0
-        };
         // ——— private state ———
         this._buffer = new Map();
         this._sended = new Map();
@@ -45,8 +50,10 @@ class ObjectSender extends vrack2_core_1.Device {
         this._queueTimeout = new Map();
         this._pkgIndex = 1;
         this._sendTimer = null;
+        this._reconnectTimer = null;
         this._ws = false;
         this._objectIndex = 1;
+        this._closing = false;
     }
     description() {
         return (0, node_fs_1.readFileSync)(path.join(path.dirname(__dirname), 'docs', 'TCPObjectTransmitter.md'), 'utf-8');
@@ -61,11 +68,45 @@ class ObjectSender extends vrack2_core_1.Device {
     }
     inputs() {
         return {
-            object: vrack2_core_1.Port.standart().description('Объект отправления')
+            object: vrack2_core_1.Port.standard().description('Объект отправления')
         };
     }
-    process() {
+    onRegister() {
+        this.shares = {
+            online: false,
+            sended: 0,
+            noSended: 0
+        };
+    }
+    onStart() {
+        this._closing = false;
         this.createClient();
+        this.render();
+    }
+    onStop() {
+        // Остановка lifecycle: соединение и все таймеры (отправка, reconnect,
+        // очередь с таймаутами) гасятся, иначе клиент переподключается вечно
+        this._closing = true;
+        if (this._reconnectTimer) {
+            clearTimeout(this._reconnectTimer);
+            this._reconnectTimer = null;
+        }
+        if (this._sendTimer) {
+            clearTimeout(this._sendTimer);
+            this._sendTimer = null;
+        }
+        for (const timeout of this._queueTimeout.values())
+            clearTimeout(timeout);
+        this._queue.clear();
+        this._queueTimeout.clear();
+        if (this._ws) {
+            try {
+                this._ws.terminate();
+            }
+            catch (e) { /* сокет уже мёртв */ }
+            this._ws = false;
+        }
+        this.shares.online = false;
         this.render();
     }
     createClient() {
@@ -81,6 +122,7 @@ class ObjectSender extends vrack2_core_1.Device {
             if (this._buffer.size)
                 this.sendTimer();
             this.render();
+            setTimeout(this.render.bind(this), 1000);
         });
         this._ws.on('message', (data) => {
             let remoteData;
@@ -112,8 +154,12 @@ class ObjectSender extends vrack2_core_1.Device {
             this.terminal('closed', this.shares);
             this.shares.online = false;
             this.render();
-            setTimeout(() => {
-                this.createClient();
+            if (this._closing)
+                return;
+            this._reconnectTimer = setTimeout(() => {
+                this._reconnectTimer = null;
+                if (!this._closing)
+                    this.createClient();
             }, 5000);
         });
     }

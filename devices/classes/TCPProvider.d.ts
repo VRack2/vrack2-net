@@ -1,6 +1,3 @@
-/// <reference types="node" />
-/// <reference types="node" />
-/// <reference types="node" />
 import * as net from 'net';
 /**
  * TCPProvider — класс для управления устойчивым TCP-соединением с поддержкой автоматического
@@ -101,7 +98,7 @@ declare class TCPProvider {
      * Возвращает либо строку либо текущее устройство в срочной очереди
      * @returns {string | undefined}
     */
-    getNowInQueue(): any;
+    getNowInQueue(): string | undefined;
     /**
      * Добавление в срочную очередь устройства
     */

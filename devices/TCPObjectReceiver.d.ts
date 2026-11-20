@@ -7,14 +7,13 @@ declare class TCPObjectReceiver extends Device {
     };
     inputs(): {};
     outputs(): {
-        object: import("vrack2-core/lib/ports/StandartPort").default;
+        object: import("vrack2-core").StandardPort;
     };
-    shares: {
-        online: boolean;
-        received: number;
-    };
+    onRegister(): void;
     private _server;
-    process(): void;
+    private _renderTimer;
+    onStart(): void;
+    onStop(): void;
     private receiveObjects;
 }
 export default TCPObjectReceiver;

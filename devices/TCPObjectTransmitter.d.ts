@@ -8,22 +8,21 @@ declare class ObjectSender extends Device {
         sendTimeout: import("vrack2-core/lib/validator/types/NumberType").default;
     };
     inputs(): {
-        object: import("vrack2-core/lib/ports/StandartPort").default;
+        object: import("vrack2-core").StandardPort;
     };
-    shares: {
-        online: boolean;
-        sended: number;
-        noSended: number;
-    };
+    onRegister(): void;
     private _buffer;
     private _sended;
     private _queue;
     private _queueTimeout;
     private _pkgIndex;
     private _sendTimer;
+    private _reconnectTimer;
     private _ws;
     private _objectIndex;
-    process(): void;
+    private _closing;
+    onStart(): void;
+    onStop(): void;
     private createClient;
     private sendObjects;
     private sendTimer;

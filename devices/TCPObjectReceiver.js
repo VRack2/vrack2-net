@@ -15,13 +15,23 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -33,14 +43,11 @@ const vrack2_core_1 = require("vrack2-core");
 class TCPObjectReceiver extends vrack2_core_1.Device {
     constructor() {
         super(...arguments);
-        this.shares = {
-            online: true,
-            received: 0 // intentional typo preserved (см. оригинальный `recived`)
-        };
         this._server = null;
+        this._renderTimer = null;
     }
     description() {
-        return (0, node_fs_1.readFileSync)(path.join(path.dirname(__dirname), 'docs', 'TCPObjectTransmitter.md'), 'utf-8');
+        return (0, node_fs_1.readFileSync)(path.join(path.dirname(__dirname), 'docs', 'TCPObjectReceiver.md'), 'utf-8');
     }
     checkOptions() {
         return {
@@ -53,15 +60,36 @@ class TCPObjectReceiver extends vrack2_core_1.Device {
     }
     outputs() {
         return {
-            object: vrack2_core_1.Port.standart().description('Полученный объект')
+            object: vrack2_core_1.Port.standard().description('Полученный объект')
         };
     }
-    process() {
-        this._server = new ws_1.default.Server({
+    onRegister() {
+        this.shares = {
+            online: true,
+            received: 0
+        };
+    }
+    onStart() {
+        const server = new ws_1.default.Server({
             host: this.options.host,
             port: this.options.port
         });
-        this._server.on('connection', (ws) => {
+        this._server = server;
+        // online = фактическое состояние listen, а не константа: после restart
+        // (и после EADDRINUSE) flag обязан пересчитываться событиями сервера
+        server.on('listening', () => {
+            if (this._server !== server)
+                return;
+            this.shares.online = true;
+            this.render();
+        });
+        server.on('close', () => {
+            if (this._server !== server)
+                return;
+            this.shares.online = false;
+            this.render();
+        });
+        server.on('connection', (ws) => {
             ws.on('message', (data) => {
                 let message;
                 try {
@@ -74,10 +102,24 @@ class TCPObjectReceiver extends vrack2_core_1.Device {
                 this.receiveObjects(ws, message);
             });
         });
-        this._server.on('error', (error) => {
+        server.on('error', (error) => {
             this.terminate(error, 'process');
         });
-        setInterval(() => { this.render(); }, 5000);
+        this._renderTimer = setInterval(() => { this.render(); }, 5000);
+    }
+    onStop() {
+        // Закрытие по lifecycle: сервер и render-таймер не должны переживать остановку,
+        // иначе порт остаётся занятым и таймер крутится на мёртвом устройстве
+        if (this._renderTimer) {
+            clearInterval(this._renderTimer);
+            this._renderTimer = null;
+        }
+        if (this._server) {
+            this._server.close();
+            this._server = null;
+        }
+        this.shares.online = false;
+        this.render();
     }
     receiveObjects(ws, rawMessage) {
         if (!rawMessage || typeof rawMessage !== 'object')

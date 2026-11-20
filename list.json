@@ -2,5 +2,6 @@
     "ConverterBus": "devices/ConverterBus",
     "HTTPStaticServer": "devices/HTTPStaticServer",
     "TCPObjectTransmitter": "devices/TCPObjectTransmitter",
-    "TCPObjectReceiver": "devices/TCPObjectReceiver"
+    "TCPObjectReceiver": "devices/TCPObjectReceiver",
+    "ConverterVirtual": "devices/ConverterVirtual"
 }

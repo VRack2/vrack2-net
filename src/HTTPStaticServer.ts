@@ -23,18 +23,20 @@ export default class StaticServer extends Device {
 
   inputs() {
     return {
-      'start': Port.standart().description('Запустить сервер'),
-      'stop': Port.standart().description('Остановить сервер')
+      'start': Port.standard().description('Запустить сервер'),
+      'stop': Port.standard().description('Остановить сервер')
     }
   }
 
-  shares = {
-    running: false,
-    port: 0,
-    requests: 0
+  onRegister() {
+    this.shares = {
+      running: false,
+      port: 0,
+      requests: 0
+    }
   }
 
-  process() {
+  onStart() {
     this.render();
     if (this.options.runAtStart) this.inputStart()
   }
@@ -60,13 +62,23 @@ export default class StaticServer extends Device {
     this.render();
   }
 
+  onStop() {
+    // Lifecycle: HTTP-сервер не должен переживать остановку устройства,
+    // иначе порт остаётся занятым и restart устройства всегда падает с EADDRINUSE
+    this.stopServer();
+    this.shares.running = false;
+    this.render();
+  }
+
   startServer() {
     this.server = http.createServer((req, res) => {
       this.shares.requests++;
       this.render();
       if (req.url === undefined) req.url = ''
+      // Query-строка (?v=1, cache-buster) не часть пути файла — отрезаем
+      const url = req.url.split('?')[0];
       // Безопасная обработка пути
-      let filePath = path.join(this.options.directory, req.url);
+      let filePath = path.join(this.options.directory, url);
       
       // Если путь заканчивается на /, добавляем index файл
       if (filePath.endsWith('/')) {

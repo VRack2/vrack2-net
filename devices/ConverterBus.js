@@ -15,13 +15,23 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -40,28 +50,14 @@ const node_fs_1 = require("node:fs");
 const vrack2_core_1 = require("vrack2-core");
 const TCPProvider_1 = __importDefault(require("./classes/TCPProvider"));
 // Если к порту шины подключено больше одного устройства
-vrack2_core_1.ErrorManager.register('ConverterBus', 'DFAMK2WNMGZD', 'V2NET_CONN_MORE_ONE', 'A port cannot contain more than one connection.');
+vrack2_core_1.ErrorManager.register('ConverterBus', 'V2NET_CONN_MORE_ONE', 'A port cannot contain more than one connection.');
 // Если провайдер так и не смог выйти из режима реквеста
-vrack2_core_1.ErrorManager.register('ConverterBus', '5V9HUQC3GVS1', 'V2NET_PROVIDER_ON_BUSY', 'The device gave up control but did not complete the request even after all timeouts. The connection was destroyed.');
+vrack2_core_1.ErrorManager.register('ConverterBus', 'V2NET_PROVIDER_ON_BUSY', 'The device gave up control but did not complete the request even after all timeouts. The connection was destroyed.');
 // Если провайдер так и не смог выйти из режима реквеста
-vrack2_core_1.ErrorManager.register('ConverterBus', 'TNTFJI4M1EU1', 'V2NET_PROVIDER_PORT_NOT_FOUND', 'This port either does not exist or is not used by any devices.');
+vrack2_core_1.ErrorManager.register('ConverterBus', 'V2NET_PROVIDER_PORT_NOT_FOUND', 'This port either does not exist or is not used by any devices.');
 class ConverterClient extends vrack2_core_1.Device {
     constructor() {
         super(...arguments);
-        /**
-         * @see TCPProvider.state
-         *
-         *
-         * */
-        this.shares = {
-            deviceList: {},
-            ports: {},
-            off: {},
-            index: 1,
-            activePort: '',
-            progress: false,
-            debug: false,
-        };
         this.pushTimestamp = 0;
     }
     description() {
@@ -75,7 +71,7 @@ class ConverterClient extends vrack2_core_1.Device {
                 host: '127.0.0.1',
                 port: 4001
             }).fields({
-                port: vrack2_core_1.Rule.number().require().example(4001).description('Порт для подключения - обязателен'),
+                port: vrack2_core_1.Rule.number().required().example(4001).description('Порт для подключения - обязателен'),
                 host: vrack2_core_1.Rule.string().example('127.0.0.1').description('Хост для подключения')
             })
                 .description('Параметры net.TcpSocketConnectOpts'),
@@ -94,17 +90,35 @@ class ConverterClient extends vrack2_core_1.Device {
     actions() {
         return {
             debug: vrack2_core_1.Action.global().requirements({
-                set: vrack2_core_1.Rule.boolean().default(false).require().description('Новое значение Debug')
+                set: vrack2_core_1.Rule.boolean().default(false).required().description('Новое значение Debug')
             }).description('Установка значения debug в онлайн режиме'),
             'set.port': vrack2_core_1.Action.global().requirements({
-                port: vrack2_core_1.Rule.string().require().description('Идентифкатор порта'),
-                set: vrack2_core_1.Rule.boolean().default(false).require().description('Включение/выключение порта (до перезапуска сервиса)')
+                port: vrack2_core_1.Rule.string().required().description('Идентифкатор порта'),
+                set: vrack2_core_1.Rule.boolean().default(false).required().description('Включение/выключение порта (до перезапуска сервиса)')
             }).description('Установка значения debug в онлайн режиме')
         };
     }
     outputs() {
         return {
-            'dev%d': vrack2_core_1.Port.return().dynamic(this.options.devices).description('Порт для передачи провайдера устройству')
+            // noCapture: подача провайдера — это служебная передача внутреннего объекта,
+            // а не поток данных; в журнале она ложила бы весь TCPProvider на каждый опрос шины
+            'dev%d': vrack2_core_1.Port.return().dynamic(this.options.devices).noCapture().description('Порт для передачи провайдера устройству')
+        };
+    }
+    /**
+     * @see TCPProvider.state
+     *
+     *
+     * */
+    onRegister() {
+        this.shares = {
+            deviceList: {},
+            ports: {},
+            off: {},
+            index: 1,
+            activePort: '',
+            progress: false,
+            debug: false,
         };
     }
     metrics() {
@@ -115,12 +129,12 @@ class ConverterClient extends vrack2_core_1.Device {
         // Добавляем метрики латенси для каждого порта
         for (let i = 1; i <= this.options.devices; i++) {
             let port = this.portName(i);
-            ret[port + '.latency'] = vrack2_core_1.Metric.inS().retentions('5s:10m, 1m:2h, 15m:1d, 1h:1w, 6h:1mon, 1d:1y').description('Задержка опроса порта');
-            ret[port + '.req.max'] = vrack2_core_1.Metric.inS().retentions('5s:10m, 1m:2h, 15m:1d, 1h:1w, 6h:1mon, 1d:1y').description('Максимальная задержка на запрос');
+            ret[port + '.latency'] = vrack2_core_1.Metric.one().descriptions('Задержка опроса порта');
+            ret[port + '.req.max'] = vrack2_core_1.Metric.one().descriptions('Максимальная задержка на запрос');
         }
         return ret;
     }
-    process() {
+    onStart() {
         this.shares.debug = this.options.debug;
         // Заполняем shares данные по фактически подключенным портам
         this.fillSharesPorts();
@@ -176,7 +190,7 @@ class ConverterClient extends vrack2_core_1.Device {
     */
     metricHandler(metric, value) {
         if (metric === 'request')
-            this.metric(this.shares.activePort + '.req.max', value, 'max');
+            this.metric(this.shares.activePort + '.req.max', value);
     }
     /**
      * Обработчик готовности провайдера

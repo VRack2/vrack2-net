@@ -33,15 +33,17 @@ class ObjectSender extends Device {
 
   inputs() {
     return {
-      object: Port.standart().description('Объект отправления')
+      object: Port.standard().description('Объект отправления')
     };
   }
 
-  shares = {
-    online: false,
-    sended: 0,
-    noSended: 0
-  };
+  onRegister() {
+    this.shares = {
+      online: false,
+      sended: 0,
+      noSended: 0
+    }
+  }
 
   // ——— private state ———
   private _buffer = new Map<number, unknown>();
@@ -50,12 +52,45 @@ class ObjectSender extends Device {
   private _queueTimeout = new Map<number, NodeJS.Timeout>();
   private _pkgIndex = 1;
   private _sendTimer: NodeJS.Timeout | null = null;
+  private _reconnectTimer: NodeJS.Timeout | null = null;
   private _ws: WebSocket | false = false;
   private _objectIndex = 1;
+  private _closing = false;
 
-  process(): void {
+  onStart(): void {
+    this._closing = false;
     this.createClient();
     this.render()
+  }
+
+  onStop(): void {
+    // Остановка lifecycle: соединение и все таймеры (отправка, reconnect,
+    // очередь с таймаутами) гасятся, иначе клиент переподключается вечно
+    this._closing = true;
+
+    if (this._reconnectTimer) {
+      clearTimeout(this._reconnectTimer);
+      this._reconnectTimer = null;
+    }
+
+    if (this._sendTimer) {
+      clearTimeout(this._sendTimer);
+      this._sendTimer = null;
+    }
+
+    for (const timeout of this._queueTimeout.values()) clearTimeout(timeout);
+    this._queue.clear();
+    this._queueTimeout.clear();
+
+    if (this._ws) {
+      try {
+        this._ws.terminate();
+      } catch (e) { /* сокет уже мёртв */ }
+      this._ws = false;
+    }
+
+    this.shares.online = false;
+    this.render();
   }
 
   private createClient(): void {
@@ -72,6 +107,7 @@ class ObjectSender extends Device {
       this.shares.online = true;
       if (this._buffer.size) this.sendTimer();
       this.render()
+      setTimeout(this.render.bind(this), 1000)
     });
 
     this._ws.on('message', (data: WebSocket.RawData) => {
@@ -106,8 +142,10 @@ class ObjectSender extends Device {
       this.terminal('closed', this.shares)
       this.shares.online = false;
       this.render();
-      setTimeout(() => {
-        this.createClient();
+      if (this._closing) return;
+      this._reconnectTimer = setTimeout(() => {
+        this._reconnectTimer = null;
+        if (!this._closing) this.createClient();
       }, 5000);
     });
   }

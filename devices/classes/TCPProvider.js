@@ -15,13 +15,23 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -36,18 +46,18 @@ const net = __importStar(require("net"));
 const util = __importStar(require("util"));
 const vrack2_core_1 = require("vrack2-core");
 const cs = 'TCPProvider';
-vrack2_core_1.ErrorManager.register(cs, 'A7UA92OTTHY0', 'V2NET_ALL_REQ_FAILED', 'All request in autoRequest failed', {
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_ALL_REQ_FAILED', 'All request in autoRequest failed', {
     retry: vrack2_core_1.Rule.number().description('Retry count'),
     message: vrack2_core_1.Rule.string().description('Text of error')
 });
-vrack2_core_1.ErrorManager.register(cs, 'YGR3NSASNZY1', 'V2NET_PROVIDER_BUSY', 'Provider is busy. At the moment he is executing another request');
-vrack2_core_1.ErrorManager.register(cs, '7NI05LC9PEW3', 'V2NET_PROVIDER_NOT_CONN', 'Provider not connected');
-vrack2_core_1.ErrorManager.register(cs, 'PN93XV1YPP3F', 'V2NET_PROVIDER_REQ_TIMEOUT', 'Request timeout');
-vrack2_core_1.ErrorManager.register(cs, 'XQJS3K3BXVLN', 'V2NET_PROVIDER_SOCKET_ERROR', 'An error occurred while trying to write data to the socket.');
-vrack2_core_1.ErrorManager.register(cs, 'LOR585AUX6JX', 'V2NET_PROVIDER_DESTROYED', 'Provider destroyed. Manually calling the provider destroy');
-vrack2_core_1.ErrorManager.register(cs, 'GLN6TURIQ8XJ', 'V2NET_PROVIDER_SOCKET_TIMEOUT', 'Socket connection timeout');
-vrack2_core_1.ErrorManager.register(cs, '5HTHXLHWBSRJ', 'V2NET_PROVIDER_CANT_REQUEST', 'The provider cannot fulfill the request - it is either closed or already busy with another request');
-vrack2_core_1.ErrorManager.register(cs, 'XKJL8EI6XR3S', 'V2NET_PROVIDER_REQUIRE_BUS', 'The provider requires a bus');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_BUSY', 'Provider is busy. At the moment he is executing another request');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_NOT_CONN', 'Provider not connected');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_REQ_TIMEOUT', 'Request timeout');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_SOCKET_ERROR', 'An error occurred while trying to write data to the socket.');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_DESTROYED', 'Provider destroyed. Manually calling the provider destroy');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_SOCKET_TIMEOUT', 'Socket connection timeout');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_CANT_REQUEST', 'The provider cannot fulfill the request - it is either closed or already busy with another request');
+vrack2_core_1.ErrorManager.register(cs, 'V2NET_PROVIDER_REQUIRE_BUS', 'The provider requires a bus');
 /**
  * TCPProvider — класс для управления устойчивым TCP-соединением с поддержкой автоматического
  * переподключения, таймаутов, метрик и буферизации входящих данных.
@@ -113,16 +123,16 @@ class TCPProvider {
          * активности соединения и выполнения запросов.
          */
         this.state = {
-            counter: 0,
-            timeout: false,
-            connected: false,
-            progress: false,
-            connection: false,
-            errors: 0,
-            byteSend: 0,
-            byteReceive: 0,
-            device: '',
-            deviceType: '',
+            counter: 0, // Общее количество успешно завершённых запросов
+            timeout: false, // Установлен, если последнее соединение завершилось по таймауту
+            connected: false, // Указывает, установлено ли TCP-соединение
+            progress: false, // Указывает, выполняется ли в данный момент запрос
+            connection: false, // Указывает, находится ли провайдер в процессе подключения
+            errors: 0, // Счётчик ошибок (в основном таймаутов запросов)
+            byteSend: 0, // Общее количество отправленных байт
+            byteReceive: 0, // Общее количество полученных байт
+            device: '', // Активное устройство которое сейчас заняло провайдер
+            deviceType: '', // Тип активного устройства
             queue: Array() // Активная текущая срочная очередь
         };
         this.timeout = timeout;
@@ -226,8 +236,8 @@ class TCPProvider {
      * @returns Promise<boolean> — Если завершается без исключений - значит выполняется успешно
      * @throws V2NET_ALL_REQ_FAILED — если все попытки завершились неудачей
      */
-    autoRequest(buffer, timeout, maxRetries = 3) {
-        return __awaiter(this, void 0, void 0, function* () {
+    autoRequest(buffer_1, timeout_1) {
+        return __awaiter(this, arguments, void 0, function* (buffer, timeout, maxRetries = 3) {
             const startTime = Date.now();
             for (let attempt = 1; attempt <= maxRetries; attempt++) {
                 try {
