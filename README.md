@@ -1,8 +1,8 @@
 # VRack2 Net
 
-Устройства для организации простых сервисов TCP/UDP
+Устройства для организации сетевых сервисов: TCP, HTTP и WebSocket
 
-Все устройства покрыты бинарными тестами (см. раздел «Тесты»).
+Все устройства покрыты бинарными тестами (см. раздел «Сборка и тесты»).
 
 ## Установка
 
@@ -25,12 +25,12 @@ npm install
  - [ConverterBus](./docs/ConverterBus.md) - Для работы через преобразователи типа Ethernet <-> (serial,RS485,CAN).
  - [ConverterVirtual](./docs/ConverterVirtual.md) - TCP-сервер: одно входящее соединение как пара буферных портов сервиса (внешний Modbus-мастер, эмулятор шины, тестовый клиент).
  - [TCPObjectTransmitter](./docs/TCPObjectTransmitter.md) - Устройство для надёжной отправки объектов на удалённый `TCPObjectReceiver` через WebSocket-соединение.
- - [TCPObjectReceiver](./docs/TCPObjectReceiver.md) - Устройство  WebSocket-сервер для приёма объектов от внешних клиентов (например, `TCPObjectTransmitter`)
+ - [TCPObjectReceiver](./docs/TCPObjectReceiver.md) - WebSocket-сервер для приёма объектов от внешних клиентов (например, `TCPObjectTransmitter`).
  - [HTTPStaticServer](./docs/HTTPStaticServer.md) - HTTP-сервер статических файлов (веб-интерфейсы, дашборды, ресурсы без внешних серверов).
 
 ### Дополнительно 
 
- - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) - Упращенная работа с устройстами по протоколу Modbus.
+ - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) - Упрощённая работа с устройствами по протоколу Modbus.
  - [vrack2-modbus-rtu](https://github.com/VRack2/vrack2-modbus-rtu) - Набор разных ModbusRTU устройств
 
 ## Сборка и тесты
@@ -49,6 +49,7 @@ npm test
 node run/run-test.js devices/vrack2-net/tests/bus-loop.js
 ```
 
+## Связанные репозитории
 
 - [VRack2](https://github.com/VRack2/vrack2) - фреймворк для автоматизации и управления сервисами
 - [VRack2-Service](https://github.com/VRack2/vrack2-service) — запуск сервисов на базе VRack2-Core.
