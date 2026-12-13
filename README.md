@@ -30,8 +30,7 @@ npm install
 
 ### Дополнительно 
 
- - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) - Упрощённая работа с устройствами по протоколу Modbus.
- - [vrack2-modbus-rtu](https://github.com/VRack2/vrack2-modbus-rtu) - Набор разных ModbusRTU устройств
+ - [vrack2-modbus](https://github.com/VRack2/vrack2-modbus) - Общий набор устройств Modbus (RTU, TCP).
 
 ## Сборка и тесты
 
