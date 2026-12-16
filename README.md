@@ -1,3 +1,5 @@
+> Часть экосистемы VRack2. Основной репозиторий: [VRack2](https://github.com/VRack2/vrack2)
+
 # VRack2 Net
 
 Устройства для организации сетевых сервисов: TCP, HTTP и WebSocket
